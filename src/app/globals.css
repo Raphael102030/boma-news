@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+/* Identité BomaNews (reprise de la maquette) */
+@theme {
+  --font-sans: var(--font-poppins), system-ui, -apple-system, sans-serif;
+  --font-poppins: var(--font-poppins);
+  --color-brand: #0071e3;
+  --color-brand-dark: #0a5fc4;
+  --color-brand-navy: #0a2a5e;
+  --color-brand-soft: #e8f1fc;
+  --color-brand-tint: #dcebfc;
+  --color-ink: #1d1d1f;
+  --color-muted: #6e6e73;
+  --color-surface: #f2f2f7;
+  --color-live: #d70015;
+  --shadow-brand: 0 8px 20px -8px rgba(0, 113, 227, 0.55);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
