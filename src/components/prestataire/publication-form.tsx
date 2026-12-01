@@ -4,8 +4,9 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
   Calendar,
-  Camera,
   CheckCircle2,
   Clock,
   ExternalLink,
@@ -19,7 +20,6 @@ import {
   Newspaper,
   Pencil,
   Phone,
-  Play,
   Plus,
   Radio,
   Sparkles,
@@ -30,7 +30,7 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { buttonStyles } from "@/components/ui/button";
+import { categoryLabel } from "@/components/habitant/category-meta";
 import { Field, FieldError } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -57,6 +57,13 @@ type Errors = {
 
 type Done = "publie" | "brouillon";
 
+const STEPS = [
+  { id: 1, label: "Format", title: "Format et rubrique" },
+  { id: 2, label: "Contenu", title: "Contenu de la publication" },
+  { id: 3, label: "Visibilité", title: "Hashtags et liens" },
+  { id: 4, label: "Diffusion", title: "Vérification et envoi" },
+] as const;
+
 // Suggestions de hashtags populaires à Boma
 const HASHTAGS_POPULAIRES = [
   "Boma",
@@ -78,6 +85,18 @@ const TYPES_ANNONCE = [
   { id: "evenement", label: "Événement", icon: Calendar },
 ];
 
+const FORMATS: {
+  id: PublicationType;
+  label: string;
+  desc: string;
+  icon: typeof Newspaper;
+}[] = [
+  { id: "article", label: "Article", desc: "Texte & photos", icon: Newspaper },
+  { id: "annonce", label: "Annonce", desc: "Avis & offres", icon: Megaphone },
+  { id: "video", label: "Vidéo", desc: "Format vidéo court", icon: Video },
+  { id: "direct", label: "Direct", desc: "Live & streaming", icon: Radio },
+];
+
 export function PublicationForm({
   categorieParDefaut,
   initial,
@@ -85,6 +104,8 @@ export function PublicationForm({
   categorieParDefaut: CategoryId;
   initial?: Brouillon;
 }) {
+  const [step, setStep] = useState(1);
+
   const [type, setType] = useState<PublicationType>(initial?.type ?? "article");
   const [categorie, setCategorie] = useState<CategoryId>(initial?.categorie ?? categorieParDefaut);
   const [titre, setTitre] = useState(initial?.titre ?? "");
@@ -123,7 +144,6 @@ export function PublicationForm({
   const [done, setDone] = useState<Done | null>(null);
   const [submitError, setSubmitError] = useState<string>();
 
-  // Gestion des hashtags
   function ajouterHashtag(tag: string) {
     const nettoye = tag.replace(/^#/, "").trim();
     if (nettoye && !hashtags.includes(nettoye)) {
@@ -136,7 +156,6 @@ export function PublicationForm({
     setHashtags((prev) => prev.filter((t) => t !== tagASupprimer));
   }
 
-  // Gestion des liens dynamiques (+)
   function ajouterLien() {
     setLiens((prev) => [
       ...prev,
@@ -154,43 +173,62 @@ export function PublicationForm({
     setLiens((prev) => prev.filter((l) => l.id !== id));
   }
 
-  function validate(brouillon: boolean): Errors {
+  function validateStep(targetStep: number, brouillon = false): Errors {
     const e: Errors = {};
-    if (titre.trim().length < (brouillon ? 3 : 5)) {
-      e.titre = brouillon
-        ? "Entrez au moins un titre (3 caractères)."
-        : "Entrez un titre (5 caractères minimum).";
-    }
-    if (!brouillon && texte.trim().length < 10) {
-      e.texte = "Écrivez votre texte (10 caractères minimum).";
-    }
-
-    if (type === "video" && modeVideo === "lien" && videoUrl.trim()) {
-      if (!isValidUrl(videoUrl)) {
+    if (targetStep === 2) {
+      if (titre.trim().length < (brouillon ? 3 : 5)) {
+        e.titre = brouillon
+          ? "Entrez au moins un titre (3 caractères)."
+          : "Entrez un titre (5 caractères minimum).";
+      }
+      if (!brouillon && texte.trim().length < 10) {
+        e.texte = "Écrivez votre texte (10 caractères minimum).";
+      }
+      if (type === "video" && modeVideo === "lien" && videoUrl.trim() && !isValidUrl(videoUrl)) {
         e.video = "Entrez un lien vidéo complet commençant par https://";
       }
     }
-
-    // Vérifier les URLs valides parmi les liens saisis
-    for (const l of liens) {
-      if (l.url.trim() && !isValidUrl(l.url)) {
-        e.liens = `Le lien « ${l.label || l.url} » doit commencer par https://`;
-        break;
+    if (targetStep === 3) {
+      for (const l of liens) {
+        if (l.url.trim() && !isValidUrl(l.url)) {
+          e.liens = `Le lien « ${l.label || l.url} » doit commencer par https://`;
+          break;
+        }
       }
     }
-
     return e;
   }
 
-  async function submit(brouillon: boolean) {
-    const found = validate(brouillon);
+  function goNext() {
+    const found = validateStep(step, false);
     setErrors(found);
-    setSubmitError(undefined);
     if (Object.keys(found).length > 0) return;
+    setStep((s) => Math.min(STEPS.length, s + 1));
+  }
+
+  function goBack() {
+    setErrors({});
+    setStep((s) => Math.max(1, s - 1));
+  }
+
+  async function submit(brouillon: boolean) {
+    const step2Errors = validateStep(2, brouillon);
+    const step3Errors = validateStep(3, brouillon);
+    const allErrors = { ...step2Errors, ...step3Errors };
+    setErrors(allErrors);
+    setSubmitError(undefined);
+
+    if (Object.keys(step2Errors).length > 0) {
+      setStep(2);
+      return;
+    }
+    if (Object.keys(step3Errors).length > 0) {
+      setStep(3);
+      return;
+    }
 
     setLoading(brouillon ? "brouillon" : "publie");
 
-    // Nettoyer les liens valides
     const liensValides = liens
       .filter((l) => l.url.trim() && isValidUrl(l.url))
       .map((l) => ({ label: l.label.trim() || "Consulter le lien", url: l.url.trim() }));
@@ -236,6 +274,7 @@ export function PublicationForm({
   }
 
   function recommencer() {
+    setStep(1);
     setType("article");
     setTitre("");
     setTexte("");
@@ -255,7 +294,7 @@ export function PublicationForm({
 
   if (done) {
     return (
-      <div className="mx-auto max-w-sm pt-6 text-center">
+      <div className="mx-auto max-w-sm py-6 text-center">
         <span className="mx-auto mb-5 flex size-16 items-center justify-center rounded-full bg-brand-soft text-brand">
           <CheckCircle2 className="size-8" strokeWidth={1.75} aria-hidden />
         </span>
@@ -288,150 +327,162 @@ export function PublicationForm({
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (step < STEPS.length) {
+      goNext();
+      return;
+    }
     void submit(false);
   }
 
+  const currentStep = STEPS[step - 1];
+  const formatInfo = FORMATS.find((f) => f.id === type)!;
+  const liensValidesPreview = liens.filter((l) => l.url.trim());
+
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-6">
-      {/* ── 1. Sélecteur de type respectif (Article, Annonce, Vidéo, Direct) ── */}
-      <div>
-        <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
-          1. Format de la publication
-        </label>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {[
-            {
-              id: "article" as PublicationType,
-              label: "Article",
-              desc: "Texte & photos",
-              icon: Newspaper,
-            },
-            {
-              id: "annonce" as PublicationType,
-              label: "Annonce",
-              desc: "Avis & offres",
-              icon: Megaphone,
-            },
-            {
-              id: "video" as PublicationType,
-              label: "Vidéo",
-              desc: "Format vidéo court",
-              icon: Video,
-            },
-            {
-              id: "direct" as PublicationType,
-              label: "Direct",
-              desc: "Live & streaming",
-              icon: Radio,
-            },
-          ].map((t) => {
-            const isSelected = type === t.id;
-            const Icon = t.icon;
-            return (
+      {/* ── En-tête et progression par étapes ── */}
+      <div className="space-y-3 border-b border-black/5 pb-5">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-xs font-semibold uppercase tracking-wider text-brand">
+            Étape {step} sur {STEPS.length} · {currentStep.label}
+          </span>
+          <div className="flex items-center gap-1.5">
+            {STEPS.map((s) => (
               <button
-                key={t.id}
+                key={s.id}
                 type="button"
-                onClick={() => setType(t.id)}
-                className={`flex flex-col items-start rounded-2xl border p-3.5 text-left transition-all ${
-                  isSelected
-                    ? "border-brand bg-brand-soft text-brand shadow-xs"
-                    : "border-black/10 bg-white text-ink hover:bg-surface hover:border-black/20"
+                onClick={() => {
+                  if (s.id < step) {
+                    setErrors({});
+                    setStep(s.id);
+                  }
+                }}
+                disabled={s.id > step}
+                aria-label={`Étape ${s.id} : ${s.label}`}
+                className={`h-2 rounded-full transition-all ${
+                  s.id === step
+                    ? "w-7 bg-brand"
+                    : s.id < step
+                      ? "w-2.5 cursor-pointer bg-brand/45 hover:bg-brand/70"
+                      : "w-2.5 bg-black/10"
                 }`}
-              >
-                <div
-                  className={`flex size-9 items-center justify-center rounded-xl ${
-                    isSelected ? "bg-brand text-white" : "bg-surface text-muted"
-                  }`}
-                >
-                  <Icon className="size-4.5" />
-                </div>
-                <p className="mt-2 text-sm font-bold">{t.label}</p>
-                <p className="text-[11px] text-muted">{t.desc}</p>
-              </button>
-            );
-          })}
+              />
+            ))}
+          </div>
         </div>
+        <h2 className="text-lg font-bold tracking-tight text-ink">{currentStep.title}</h2>
       </div>
 
-      {/* ── 2. Rubrique BomaNews ── */}
-      <div>
-        <Select
-          label="Rubrique / Thématique"
-          icon={Tag}
-          placeholder="Choisir une rubrique"
-          value={categorie}
-          onChange={(e) => setCategorie(e.target.value as CategoryId)}
-        >
-          {CATEGORIES.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.label}
-            </option>
-          ))}
-        </Select>
-      </div>
+      {/* ── ÉTAPE 1 : FORMAT & RUBRIQUE ── */}
+      {step === 1 && (
+        <div className="space-y-5">
+          <div>
+            <label className="mb-2 block text-sm font-medium text-ink">
+              Choisissez le format de votre publication
+            </label>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {FORMATS.map((t) => {
+                const isSelected = type === t.id;
+                const Icon = t.icon;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setType(t.id)}
+                    className={`flex flex-col items-start rounded-2xl border p-3.5 text-left transition-all ${
+                      isSelected
+                        ? "border-brand bg-brand-soft text-brand shadow-xs"
+                        : "border-black/10 bg-white text-ink hover:border-black/20 hover:bg-surface"
+                    }`}
+                  >
+                    <div
+                      className={`flex size-9 items-center justify-center rounded-xl ${
+                        isSelected ? "bg-brand text-white" : "bg-surface text-muted"
+                      }`}
+                    >
+                      <Icon className="size-4.5" />
+                    </div>
+                    <p className="mt-2.5 text-sm font-bold">{t.label}</p>
+                    <p className="text-[11px] text-muted">{t.desc}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-      {/* ── 3. Champs respectifs selon le type de contenu ── */}
-      <div className="rounded-2xl border border-black/[0.08] bg-white p-4 sm:p-5 space-y-4 shadow-xs">
-        {/* Titre général */}
-        <Field
-          label={
-            type === "article"
-              ? "Titre de l’article"
-              : type === "annonce"
-              ? "Titre de l’annonce officielle"
-              : type === "video"
-              ? "Titre de la vidéo"
-              : "Titre du direct"
-          }
-          icon={Pencil}
-          type="text"
-          maxLength={120}
-          placeholder={
-            type === "article"
-              ? "Ex. Inauguration des travaux de réhabilitation..."
-              : type === "annonce"
-              ? "Ex. Grande braderie du samedi au marché central..."
-              : type === "video"
-              ? "Ex. Découverte de notre nouvel arrivage en vidéo..."
-              : "Ex. Le journal de midi en direct sur Radio Boma..."
-          }
-          value={titre}
-          onChange={(e) => setTitre(e.target.value)}
-          error={errors.titre}
-        />
+          <Select
+            label="Rubrique / Thématique"
+            icon={Tag}
+            placeholder="Choisir une rubrique"
+            value={categorie}
+            onChange={(e) => setCategorie(e.target.value as CategoryId)}
+          >
+            {CATEGORIES.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
 
-        {/* ── SPÉCIFIQUE ARTICLE ── */}
-        {type === "article" && (
-          <div className="space-y-4 pt-1">
-            <Field
-              label="Chapeau / Résumé introductif (facultatif)"
-              icon={Sparkles}
-              type="text"
-              maxLength={200}
-              placeholder="En une ou deux phrases percutantes, résumez l'essentiel..."
-              value={chapeau}
-              onChange={(e) => setChapeau(e.target.value)}
-            />
+      {/* ── ÉTAPE 2 : CONTENU SELON LE TYPE ── */}
+      {step === 2 && (
+        <div className="space-y-4">
+          <Field
+            label={
+              type === "article"
+                ? "Titre de l’article"
+                : type === "annonce"
+                  ? "Titre de l’annonce officielle"
+                  : type === "video"
+                    ? "Titre de la vidéo"
+                    : "Titre du direct"
+            }
+            icon={Pencil}
+            type="text"
+            maxLength={120}
+            placeholder={
+              type === "article"
+                ? "Ex. Inauguration des travaux de réhabilitation..."
+                : type === "annonce"
+                  ? "Ex. Grande braderie du samedi au marché central..."
+                  : type === "video"
+                    ? "Ex. Découverte de notre nouvel arrivage en vidéo..."
+                    : "Ex. Le journal de midi en direct sur Radio Boma..."
+            }
+            value={titre}
+            onChange={(e) => setTitre(e.target.value)}
+            error={errors.titre}
+          />
 
-            <Textarea
-              label="Corps de l'article"
-              rows={8}
-              maxLength={3000}
-              placeholder="Rédigez l'intégralité de votre article, reportage ou analyse..."
-              value={texte}
-              onChange={(e) => setTexte(e.target.value)}
-              error={errors.texte}
-            />
+          {/* SPÉCIFIQUE ARTICLE */}
+          {type === "article" && (
+            <div className="space-y-4">
+              <Field
+                label="Chapeau / Résumé introductif (facultatif)"
+                icon={Sparkles}
+                type="text"
+                maxLength={200}
+                placeholder="En une ou deux phrases percutantes, résumez l'essentiel..."
+                value={chapeau}
+                onChange={(e) => setChapeau(e.target.value)}
+              />
 
-            {/* Illustration de l'article */}
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-ink">
-                Image d’illustration ou couverture de l’article
-              </label>
+              <Textarea
+                label="Corps de l'article"
+                rows={7}
+                maxLength={3000}
+                placeholder="Rédigez l'intégralité de votre article, reportage ou analyse..."
+                value={texte}
+                onChange={(e) => setTexte(e.target.value)}
+                error={errors.texte}
+              />
+
               <div className="flex flex-col gap-2.5 sm:flex-row">
                 <div className="relative flex-1">
                   <Field
-                    label="URL de l'image"
+                    label="Image de couverture (URL ou fichier)"
                     icon={ImageIcon}
                     type="url"
                     placeholder="https://example.org/photo.jpg"
@@ -442,7 +493,7 @@ export function PublicationForm({
                 <div className="flex shrink-0 items-end">
                   <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-black/20 bg-white px-4 text-xs font-semibold text-muted transition-colors hover:border-brand hover:text-brand">
                     <Upload className="size-4" />
-                    <span>Choisir un fichier</span>
+                    <span>Fichier</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -455,457 +506,547 @@ export function PublicationForm({
                   </label>
                 </div>
               </div>
+
+              <Field
+                label="Signature / Auteur de l'article (facultatif)"
+                icon={User}
+                type="text"
+                placeholder="Ex. Rédaction BomaNews, Patrick M., etc."
+                value={sourceArticle}
+                onChange={(e) => setSourceArticle(e.target.value)}
+              />
             </div>
+          )}
 
-            <Field
-              label="Signature / Auteur de l'article (facultatif)"
-              icon={User}
-              type="text"
-              placeholder="Ex. Rédaction BomaNews, Patrick M., etc."
-              value={sourceArticle}
-              onChange={(e) => setSourceArticle(e.target.value)}
-            />
-          </div>
-        )}
+          {/* SPÉCIFIQUE ANNONCE */}
+          {type === "annonce" && (
+            <div className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-ink">
+                  Type d’annonce
+                </label>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {TYPES_ANNONCE.map((t) => {
+                    const isCur = typeAnnonce === t.id;
+                    const Icon = t.icon;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setTypeAnnonce(t.id)}
+                        className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-semibold transition-all ${
+                          isCur
+                            ? "border-brand bg-brand text-white shadow-xs"
+                            : "border-black/10 bg-white text-ink hover:bg-surface"
+                        }`}
+                      >
+                        <Icon className="size-3.5" />
+                        <span>{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-        {/* ── SPÉCIFIQUE ANNONCE ── */}
-        {type === "annonce" && (
-          <div className="space-y-4 pt-1">
-            {/* Type d'annonce */}
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-ink">
-                Type d’annonce
-              </label>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {TYPES_ANNONCE.map((t) => {
-                  const isCur = typeAnnonce === t.id;
-                  const Icon = t.icon;
-                  return (
+              <Textarea
+                label="Texte du communiqué / annonce"
+                rows={5}
+                maxLength={2000}
+                placeholder="Détaillez votre annonce, les modalités, les prix ou les instructions..."
+                value={texte}
+                onChange={(e) => setTexte(e.target.value)}
+                error={errors.texte}
+              />
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Select
+                  label="Quartier concerné"
+                  icon={MapPin}
+                  placeholder="Sélectionner un quartier"
+                  value={quartierAnnonce}
+                  onChange={(e) => setQuartierAnnonce(e.target.value)}
+                >
+                  <option value="Tous les quartiers">Toute la ville de Boma</option>
+                  {QUARTIERS.map((q) => (
+                    <option key={q} value={q}>
+                      Quartier {q}
+                    </option>
+                  ))}
+                </Select>
+
+                <Field
+                  label="Contact direct (téléphone / WhatsApp)"
+                  icon={Phone}
+                  type="tel"
+                  placeholder="+243 ..."
+                  value={contactTelephone}
+                  onChange={(e) => setContactTelephone(e.target.value)}
+                />
+              </div>
+
+              <Field
+                label="Date d'expiration / Validité (facultatif)"
+                icon={Calendar}
+                type="text"
+                placeholder="Ex. Valable jusqu'au 30 novembre, ou samedi 18h"
+                value={dateExpiration}
+                onChange={(e) => setDateExpiration(e.target.value)}
+              />
+            </div>
+          )}
+
+          {/* SPÉCIFIQUE VIDÉO */}
+          {type === "video" && (
+            <div className="space-y-4">
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <label className="text-sm font-medium text-ink">Source de la vidéo</label>
+                  <div className="flex items-center gap-1 rounded-full border border-black/10 bg-white p-0.5">
                     <button
-                      key={t.id}
                       type="button"
-                      onClick={() => setTypeAnnonce(t.id)}
-                      className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-semibold transition-all ${
-                        isCur
-                          ? "border-brand bg-brand text-white shadow-xs"
-                          : "border-black/10 bg-white text-ink hover:bg-surface"
+                      onClick={() => setModeVideo("lien")}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
+                        modeVideo === "lien"
+                          ? "bg-brand text-white shadow-xs"
+                          : "text-muted hover:text-ink"
                       }`}
                     >
-                      <Icon className="size-3.5" />
-                      <span>{t.label}</span>
+                      Lien externe
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModeVideo("fichier")}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
+                        modeVideo === "fichier"
+                          ? "bg-brand text-white shadow-xs"
+                          : "text-muted hover:text-ink"
+                      }`}
+                    >
+                      Fichier vidéo
+                    </button>
+                  </div>
+                </div>
+
+                {modeVideo === "lien" ? (
+                  <Field
+                    label="Lien de la vidéo (YouTube, Facebook, TikTok)"
+                    icon={Video}
+                    type="url"
+                    placeholder="https://youtube.com/watch?v=... ou https://fb.watch/..."
+                    value={videoUrl}
+                    onChange={(e) => setVideoUrl(e.target.value)}
+                    error={errors.video}
+                  />
+                ) : (
+                  <div className="rounded-2xl border-2 border-dashed border-black/15 bg-white p-5 text-center transition-colors hover:border-brand/40">
+                    <Film className="mx-auto size-8 text-brand" />
+                    <p className="mt-2 text-xs font-semibold text-ink">
+                      Sélectionnez votre fichier vidéo (.mp4, .mov)
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted">
+                      Formats courts recommandés (environ 2 min max)
+                    </p>
+                    <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-black/10 bg-surface px-4 py-1.5 text-xs font-semibold text-ink hover:bg-black/[0.04]">
+                      <Upload className="size-3.5" />
+                      <span>Choisir une vidéo</span>
+                      <input
+                        type="file"
+                        accept="video/*"
+                        className="sr-only"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) setVideoFichierNom(file.name);
+                        }}
+                      />
+                    </label>
+                    {videoFichierNom && (
+                      <p className="mt-2 text-xs font-bold text-brand">
+                        Fichier sélectionné : {videoFichierNom}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field
+                  label="Durée estimée"
+                  icon={Clock}
+                  type="text"
+                  placeholder="Ex. 1:45"
+                  value={videoDuree}
+                  onChange={(e) => setVideoDuree(e.target.value)}
+                />
+                <Field
+                  label="Lien de votre chaîne (facultatif)"
+                  icon={ExternalLink}
+                  type="url"
+                  placeholder="https://youtube.com/@machaîne"
+                  value={videoUrl && modeVideo === "fichier" ? videoUrl : ""}
+                  onChange={(e) => setVideoUrl(e.target.value)}
+                />
+              </div>
+
+              <Textarea
+                label="Description de la vidéo"
+                rows={4}
+                maxLength={1500}
+                placeholder="Expliquez ce que présente cette vidéo..."
+                value={texte}
+                onChange={(e) => setTexte(e.target.value)}
+                error={errors.texte}
+              />
+            </div>
+          )}
+
+          {/* SPÉCIFIQUE DIRECT */}
+          {type === "direct" && (
+            <div className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-ink">
+                  Statut de la diffusion
+                </label>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setDirectStatut("direct")}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-semibold transition-all ${
+                      directStatut === "direct"
+                        ? "border-live bg-live text-white shadow-xs"
+                        : "border-black/10 bg-white text-ink hover:bg-surface"
+                    }`}
+                  >
+                    <span className="size-2 animate-pulse rounded-full bg-white" />
+                    <span>En direct maintenant</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDirectStatut("programme")}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-semibold transition-all ${
+                      directStatut === "programme"
+                        ? "border-brand bg-brand text-white shadow-xs"
+                        : "border-black/10 bg-white text-ink hover:bg-surface"
+                    }`}
+                  >
+                    <Clock className="size-3.5" />
+                    <span>Programmé à une heure précise</span>
+                  </button>
+                </div>
+              </div>
+
+              {directStatut === "programme" && (
+                <Field
+                  label="Date et heure du direct"
+                  icon={Calendar}
+                  type="text"
+                  placeholder="Ex. Aujourd'hui à 12h00, ou Dimanche à 09h30"
+                  value={heureDirect}
+                  onChange={(e) => setHeureDirect(e.target.value)}
+                />
+              )}
+
+              <Field
+                label="Lien du flux en direct (YouTube, Facebook, Radio)"
+                icon={Radio}
+                type="url"
+                placeholder="https://..."
+                value={videoUrl}
+                onChange={(e) => setVideoUrl(e.target.value)}
+              />
+
+              <Textarea
+                label="Présentation du direct"
+                rows={4}
+                maxLength={1500}
+                placeholder="De quoi parlera ce direct ? Invités, thèmes abordés..."
+                value={texte}
+                onChange={(e) => setTexte(e.target.value)}
+                error={errors.texte}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── ÉTAPE 3 : HASHTAGS & LIENS EXTERNES ── */}
+      {step === 3 && (
+        <div className="space-y-6">
+          {/* Hashtags */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Hash className="size-4 text-brand" />
+              <h3 className="text-sm font-bold text-ink">Hashtags & Mots-clés</h3>
+            </div>
+            <p className="text-xs text-muted">
+              Facultatif : aidez les habitants de Boma à trouver votre publication.
+            </p>
+
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-muted">
+                  #
+                </span>
+                <input
+                  type="text"
+                  value={nouveauHashtag}
+                  onChange={(e) => setNouveauHashtag(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      ajouterHashtag(nouveauHashtag);
+                    }
+                  }}
+                  placeholder="Ex. Kalamu, Promo, Santé..."
+                  className="h-10 w-full rounded-xl border border-black/10 bg-white pl-8 pr-3 text-xs placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => ajouterHashtag(nouveauHashtag)}
+                className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl border border-black/10 bg-surface px-4 text-xs font-semibold text-ink hover:bg-black/[0.04]"
+              >
+                <Plus className="size-3.5" />
+                <span>Ajouter</span>
+              </button>
+            </div>
+
+            {hashtags.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {hashtags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-xs font-bold text-brand"
+                  >
+                    <span>#{tag}</span>
+                    <button
+                      type="button"
+                      onClick={() => retirerHashtag(tag)}
+                      title={`Retirer #${tag}`}
+                      className="rounded-full p-0.5 transition-colors hover:bg-brand/20"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div>
+              <p className="mb-1.5 text-[11px] font-semibold text-muted">
+                Suggestions populaires à Boma :
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {HASHTAGS_POPULAIRES.map((tag) => {
+                  const dejaAjoute = hashtags.includes(tag);
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => {
+                        if (dejaAjoute) retirerHashtag(tag);
+                        else ajouterHashtag(tag);
+                      }}
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                        dejaAjoute
+                          ? "border-brand bg-brand text-white"
+                          : "border-black/10 bg-surface text-ink hover:border-black/20"
+                      }`}
+                    >
+                      #{tag}
                     </button>
                   );
                 })}
               </div>
             </div>
+          </div>
 
-            <Textarea
-              label="Texte du communiqué / annonce"
-              rows={6}
-              maxLength={2000}
-              placeholder="Détaillez votre annonce, les modalités, les prix ou les instructions pour les habitants..."
-              value={texte}
-              onChange={(e) => setTexte(e.target.value)}
-              error={errors.texte}
-            />
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Select
-                label="Quartier concerné"
-                icon={MapPin}
-                placeholder="Sélectionner un quartier"
-                value={quartierAnnonce}
-                onChange={(e) => setQuartierAnnonce(e.target.value)}
+          {/* Liens externes */}
+          <div className="space-y-3 border-t border-black/5 pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Link2 className="size-4 text-brand" />
+                <h3 className="text-sm font-bold text-ink">Liens externes & contacts</h3>
+              </div>
+              <button
+                type="button"
+                onClick={ajouterLien}
+                className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-3.5 py-1 text-xs font-semibold text-ink shadow-xs transition-colors hover:bg-surface"
               >
-                <option value="Tous les quartiers">Toute la ville de Boma</option>
-                {QUARTIERS.map((q) => (
-                  <option key={q} value={q}>
-                    Quartier {q}
-                  </option>
-                ))}
-              </Select>
-
-              <Field
-                label="Contact direct (téléphone ou WhatsApp)"
-                icon={Phone}
-                type="tel"
-                placeholder="+243 ..."
-                value={contactTelephone}
-                onChange={(e) => setContactTelephone(e.target.value)}
-              />
+                <Plus className="size-3.5 text-brand" strokeWidth={2.5} />
+                <span>Ajouter un lien</span>
+              </button>
             </div>
 
-            <Field
-              label="Date d'expiration / Validité (facultatif)"
-              icon={Calendar}
-              type="text"
-              placeholder="Ex. Valable jusqu'au 30 novembre, ou samedi 18h"
-              value={dateExpiration}
-              onChange={(e) => setDateExpiration(e.target.value)}
-            />
-          </div>
-        )}
+            <p className="text-xs text-muted">
+              Facultatif : WhatsApp, page Facebook, site web, etc.
+            </p>
 
-        {/* ── SPÉCIFIQUE VIDÉO ── */}
-        {type === "video" && (
-          <div className="space-y-4 pt-1">
-            {/* Choix du mode d'import vidéo */}
-            <div>
-              <div className="mb-2 flex items-center justify-between">
-                <label className="text-sm font-medium text-ink">
-                  Source de la vidéo
-                </label>
-                <div className="flex items-center gap-1 rounded-full border border-black/10 bg-white p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setModeVideo("lien")}
-                    className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
-                      modeVideo === "lien"
-                        ? "bg-brand text-white shadow-xs"
-                        : "text-muted hover:text-ink"
-                    }`}
-                  >
-                    Lien externe
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModeVideo("fichier")}
-                    className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
-                      modeVideo === "fichier"
-                        ? "bg-brand text-white shadow-xs"
-                        : "text-muted hover:text-ink"
-                    }`}
-                  >
-                    Téléverser un fichier
-                  </button>
-                </div>
-              </div>
-
-              {modeVideo === "lien" ? (
-                <Field
-                  label="Lien de la vidéo (YouTube, Facebook, TikTok)"
-                  icon={Video}
-                  type="url"
-                  placeholder="https://youtube.com/watch?v=... ou https://fb.watch/..."
-                  value={videoUrl}
-                  onChange={(e) => setVideoUrl(e.target.value)}
-                  error={errors.video}
-                />
-              ) : (
-                <div className="rounded-2xl border-2 border-dashed border-black/15 bg-white p-6 text-center transition-colors hover:border-brand/40">
-                  <Film className="mx-auto size-9 text-brand" />
-                  <p className="mt-2 text-xs font-semibold text-ink">
-                    Glissez votre fichier vidéo ici (.mp4, .mov)
-                  </p>
-                  <p className="mt-1 text-[11px] text-muted">
-                    Formats courts recommandés (environ 2 min max)
-                  </p>
-                  <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-surface border border-black/10 px-4 py-1.5 text-xs font-semibold text-ink hover:bg-black/[0.04]">
-                    <Upload className="size-3.5" />
-                    <span>Sélectionner la vidéo</span>
+            <div className="space-y-2.5">
+              {liens.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex flex-col gap-2 rounded-xl border border-black/[0.08] bg-surface/30 p-2.5 sm:flex-row sm:items-center"
+                >
+                  <input
+                    type="text"
+                    placeholder="Intitulé (ex. WhatsApp)"
+                    value={item.label}
+                    onChange={(e) => modifierLien(item.id, "label", e.target.value)}
+                    className="h-9 rounded-lg border border-black/10 bg-white px-3 text-xs placeholder:text-muted/70 focus:border-brand focus:outline-none sm:w-1/3"
+                  />
+                  <div className="flex flex-1 items-center gap-2">
                     <input
-                      type="file"
-                      accept="video/*"
-                      className="sr-only"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) setVideoFichierNom(file.name);
-                      }}
+                      type="url"
+                      placeholder="https://..."
+                      value={item.url}
+                      onChange={(e) => modifierLien(item.id, "url", e.target.value)}
+                      className="h-9 flex-1 rounded-lg border border-black/10 bg-white px-3 text-xs placeholder:text-muted/70 focus:border-brand focus:outline-none"
                     />
-                  </label>
-                  {videoFichierNom && (
-                    <p className="mt-2.5 text-xs font-bold text-brand">
-                      Fichier sélectionné : {videoFichierNom}
-                    </p>
-                  )}
+                    {liens.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => supprimerLien(item.id)}
+                        title="Supprimer ce lien"
+                        aria-label="Supprimer ce lien"
+                        className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-red-50 hover:text-live"
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
-              )}
+              ))}
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field
-                label="Durée estimée de la vidéo"
-                icon={Clock}
-                type="text"
-                placeholder="Ex. 1:45"
-                value={videoDuree}
-                onChange={(e) => setVideoDuree(e.target.value)}
-              />
-
-              <Field
-                label="Lien de votre chaîne (facultatif)"
-                icon={ExternalLink}
-                type="url"
-                placeholder="https://youtube.com/@machaîne"
-                value={videoUrl && modeVideo === "fichier" ? videoUrl : ""}
-                onChange={(e) => setVideoUrl(e.target.value)}
-              />
-            </div>
-
-            <Textarea
-              label="Description de la vidéo"
-              rows={5}
-              maxLength={1500}
-              placeholder="Expliquez ce que présente cette vidéo..."
-              value={texte}
-              onChange={(e) => setTexte(e.target.value)}
-              error={errors.texte}
-            />
+            {errors.liens && <FieldError>{errors.liens}</FieldError>}
           </div>
-        )}
+        </div>
+      )}
 
-        {/* ── SPÉCIFIQUE DIRECT (LIVE) ── */}
-        {type === "direct" && (
-          <div className="space-y-4 pt-1">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-ink">
-                Statut de la diffusion
-              </label>
-              <div className="flex gap-2">
+      {/* ── ÉTAPE 4 : RÉCAPITULATIF & DIFFUSION ── */}
+      {step === 4 && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-black/[0.08] bg-surface/40 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand">
+                  <formatInfo.icon className="size-3.5" aria-hidden />
+                  {formatInfo.label}
+                </span>
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-muted border border-black/5">
+                  {categoryLabel(categorie)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                className="text-xs font-semibold text-brand hover:underline"
+              >
+                Modifier
+              </button>
+            </div>
+
+            <div className="border-t border-black/5 pt-3">
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="text-base font-bold text-ink">{titre.trim()}</h3>
                 <button
                   type="button"
-                  onClick={() => setDirectStatut("direct")}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-semibold transition-all ${
-                    directStatut === "direct"
-                      ? "border-live bg-live text-white shadow-xs"
-                      : "border-black/10 bg-white text-ink hover:bg-surface"
-                  }`}
+                  onClick={() => setStep(2)}
+                  className="shrink-0 text-xs font-semibold text-brand hover:underline"
                 >
-                  <span className="size-2 rounded-full bg-white animate-pulse" />
-                  <span>En direct maintenant</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDirectStatut("programme")}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-semibold transition-all ${
-                    directStatut === "programme"
-                      ? "border-brand bg-brand text-white shadow-xs"
-                      : "border-black/10 bg-white text-ink hover:bg-surface"
-                  }`}
-                >
-                  <Clock className="size-3.5" />
-                  <span>Programmé à une heure précise</span>
+                  Modifier
                 </button>
               </div>
+              <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-muted line-clamp-5">
+                {texte.trim()}
+              </p>
             </div>
 
-            {directStatut === "programme" && (
-              <Field
-                label="Date et heure du direct"
-                icon={Calendar}
-                type="text"
-                placeholder="Ex. Aujourd'hui à 12h00, ou Dimanche à 09h30"
-                value={heureDirect}
-                onChange={(e) => setHeureDirect(e.target.value)}
-              />
+            {(hashtags.length > 0 || liensValidesPreview.length > 0) && (
+              <div className="border-t border-black/5 pt-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-muted">Visibilité & liens</span>
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    className="text-xs font-semibold text-brand hover:underline"
+                  >
+                    Modifier
+                  </button>
+                </div>
+                {hashtags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {hashtags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-brand border border-brand/20"
+                      >
+                        #{tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {liensValidesPreview.length > 0 && (
+                  <ul className="space-y-1 text-xs text-ink">
+                    {liensValidesPreview.map((l) => (
+                      <li key={l.id} className="truncate">
+                        • <strong>{l.label || "Lien"}</strong> : {l.url}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             )}
-
-            <Field
-              label="Lien du flux en direct (YouTube Live, Facebook Live, Radio stream)"
-              icon={Radio}
-              type="url"
-              placeholder="https://..."
-              value={videoUrl}
-              onChange={(e) => setVideoUrl(e.target.value)}
-            />
-
-            <Textarea
-              label="Présentation du direct"
-              rows={4}
-              maxLength={1500}
-              placeholder="De quoi parlera ce direct ? Invités, thèmes abordés..."
-              value={texte}
-              onChange={(e) => setTexte(e.target.value)}
-              error={errors.texte}
-            />
           </div>
-        )}
-      </div>
 
-      {/* ── 4. SECTION HASHTAGS (#) ── */}
-      <div className="rounded-2xl border border-black/[0.08] bg-white p-4 sm:p-5 space-y-3">
+          {submitError && <FieldError>{submitError}</FieldError>}
+        </div>
+      )}
+
+      {/* ── BARRE DE NAVIGATION DES ÉTAPES ── */}
+      <div className="flex flex-col-reverse gap-2.5 border-t border-black/5 pt-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
-          <Hash className="size-4 text-brand" />
-          <h3 className="text-sm font-bold text-ink">
-            Hashtags & Mots-clés de découverte
-          </h3>
-        </div>
-        <p className="text-xs text-muted">
-          Ajoutez des hashtags pour que les habitants de Boma trouvent facilement votre contenu.
-        </p>
-
-        {/* Champ d'ajout manuel de hashtag */}
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-muted">
-              #
-            </span>
-            <input
-              type="text"
-              value={nouveauHashtag}
-              onChange={(e) => setNouveauHashtag(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  ajouterHashtag(nouveauHashtag);
-                }
-              }}
-              placeholder="Ex. Kalamu, Promo, Santé..."
-              className="h-10 w-full rounded-xl border border-black/10 bg-white pl-8 pr-3 text-xs placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => ajouterHashtag(nouveauHashtag)}
-            className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl bg-surface border border-black/10 px-4 text-xs font-semibold text-ink hover:bg-black/[0.04]"
-          >
-            <Plus className="size-3.5" />
-            <span>Ajouter</span>
-          </button>
-        </div>
-
-        {/* Liste des hashtags choisis */}
-        {hashtags.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {hashtags.map((tag) => (
-              <span
-                key={tag}
-                className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-xs font-bold text-brand"
-              >
-                <span>#{tag}</span>
-                <button
-                  type="button"
-                  onClick={() => retirerHashtag(tag)}
-                  title={`Retirer #${tag}`}
-                  className="rounded-full p-0.5 hover:bg-brand/20 transition-colors"
-                >
-                  <X className="size-3" />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-
-        {/* Suggestions populaires en un clic */}
-        <div>
-          <p className="mb-1.5 text-[11px] font-semibold text-muted">
-            Suggestions populaires à Boma :
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {HASHTAGS_POPULAIRES.map((tag) => {
-              const dejaAjoute = hashtags.includes(tag);
-              return (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => {
-                    if (dejaAjoute) retirerHashtag(tag);
-                    else ajouterHashtag(tag);
-                  }}
-                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-                    dejaAjoute
-                      ? "border-brand bg-brand text-white"
-                      : "border-black/10 bg-surface text-ink hover:border-black/20"
-                  }`}
-                >
-                  #{tag}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* ── 5. SECTION LIENS MULTIPLES AVEC BOUTON (+) ── */}
-      <div className="rounded-2xl border border-black/[0.08] bg-white p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Link2 className="size-4 text-brand" />
-            <h3 className="text-sm font-bold text-ink">
-              Liens externes & canaux de contact
-            </h3>
-          </div>
-
-          {/* Bouton avec l'icône + pour ajouter d'autres liens */}
-          <button
-            type="button"
-            onClick={ajouterLien}
-            className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-3.5 py-1 text-xs font-semibold text-ink shadow-xs transition-colors hover:bg-surface"
-          >
-            <Plus className="size-3.5 text-brand" strokeWidth={2.5} />
-            <span>Ajouter un autre lien</span>
-          </button>
-        </div>
-
-        <p className="text-xs text-muted">
-          Ajoutez vos boutons d'action : commande WhatsApp, page Facebook, site web officiel, etc.
-        </p>
-
-        {/* Liste dynamique des liens */}
-        <div className="space-y-2.5 pt-1">
-          {liens.map((item, index) => (
-            <div
-              key={item.id}
-              className="flex items-center gap-2 rounded-xl border border-black/[0.08] bg-surface/30 p-2.5"
+          {step > 1 && (
+            <button
+              type="button"
+              onClick={goBack}
+              disabled={loading !== null}
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-black/10 bg-white px-5 text-sm font-semibold text-ink transition-colors hover:bg-surface disabled:opacity-50"
             >
-              {/* Intitulé du lien */}
-              <input
-                type="text"
-                placeholder="Intitulé (ex. Commander sur WhatsApp)"
-                value={item.label}
-                onChange={(e) => modifierLien(item.id, "label", e.target.value)}
-                className="h-9 w-1/3 min-w-[120px] rounded-lg border border-black/10 bg-white px-3 text-xs placeholder:text-muted/70 focus:border-brand focus:outline-none"
-              />
-
-              {/* URL du lien */}
-              <input
-                type="url"
-                placeholder="https://..."
-                value={item.url}
-                onChange={(e) => modifierLien(item.id, "url", e.target.value)}
-                className="h-9 flex-1 rounded-lg border border-black/10 bg-white px-3 text-xs placeholder:text-muted/70 focus:border-brand focus:outline-none"
-              />
-
-              {/* Bouton poubelle pour supprimer la ligne */}
-              {liens.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => supprimerLien(item.id)}
-                  title="Supprimer ce lien"
-                  aria-label="Supprimer ce lien"
-                  className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-red-50 hover:text-live"
-                >
-                  <Trash2 className="size-4" />
-                </button>
-              )}
-            </div>
-          ))}
+              <ArrowLeft className="size-4" aria-hidden />
+              <span>Retour</span>
+            </button>
+          )}
+          {step >= 2 && (
+            <button
+              type="button"
+              onClick={() => void submit(true)}
+              disabled={loading !== null}
+              className="inline-flex h-11 items-center justify-center rounded-full border border-black/10 bg-white px-5 text-sm font-semibold text-muted transition-colors hover:bg-surface hover:text-ink disabled:opacity-50"
+            >
+              {loading === "brouillon" ? "Enregistrement…" : "Brouillon"}
+            </button>
+          )}
         </div>
 
-        {errors.liens && <FieldError>{errors.liens}</FieldError>}
-      </div>
-
-      {submitError && <FieldError>{submitError}</FieldError>}
-
-      {/* ── 6. BOUTONS DE PUBLICATION ── */}
-      <div className="flex flex-col gap-3 pt-2 sm:flex-row">
-        <button
-          type="submit"
-          disabled={loading !== null}
-          className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-brand px-6 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(0,113,227,0.32)] transition-all hover:bg-brand-dark hover:shadow-[0_6px_20px_rgba(0,113,227,0.42)] active:scale-95 disabled:opacity-50"
-        >
-          <Plus className="size-4" strokeWidth={2.5} />
-          <span>{loading === "publie" ? "Envoi en cours…" : "Publier à Boma"}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => void submit(true)}
-          disabled={loading !== null}
-          className="flex h-12 items-center justify-center rounded-full border border-black/10 bg-white px-6 text-sm font-semibold text-ink transition-colors hover:bg-surface active:scale-95 disabled:opacity-50"
-        >
-          {loading === "brouillon" ? "Enregistrement…" : "Enregistrer comme brouillon"}
-        </button>
+        {step < STEPS.length ? (
+          <button
+            type="submit"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-brand px-6 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(0,113,227,0.32)] transition-all hover:bg-brand-dark active:scale-95"
+          >
+            <span>Continuer</span>
+            <ArrowRight className="size-4" aria-hidden />
+          </button>
+        ) : (
+          <button
+            type="submit"
+            disabled={loading !== null}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-brand px-6 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(0,113,227,0.32)] transition-all hover:bg-brand-dark active:scale-95 disabled:opacity-50"
+          >
+            <Plus className="size-4" strokeWidth={2.5} />
+            <span>{loading === "publie" ? "Envoi en cours…" : "Publier à Boma"}</span>
+          </button>
+        )}
       </div>
     </form>
   );
