@@ -35,7 +35,7 @@ import { Field, FieldError } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { CATEGORIES, QUARTIERS, type CategoryId } from "@/lib/constants";
-import type { Brouillon, PublicationType } from "@/lib/mock-data";
+import type { Brouillon, Liens, PublicationType } from "@/lib/mock-data";
 import {
   enregistrerPublication,
   isValidUrl,
@@ -97,11 +97,35 @@ const FORMATS: {
   { id: "direct", label: "Direct", desc: "Live & streaming", icon: Radio },
 ];
 
+const PROFILE_LINK_LABELS: { key: keyof Liens; label: string }[] = [
+  { key: "whatsapp", label: "WhatsApp" },
+  { key: "facebook", label: "Facebook" },
+  { key: "youtube", label: "YouTube" },
+  { key: "site", label: "Site web" },
+];
+
+function buildInitialLiens(liensProfil?: Liens): LienItem[] {
+  const prefilled: LienItem[] = [];
+  if (liensProfil) {
+    for (const { key, label } of PROFILE_LINK_LABELS) {
+      const url = liensProfil[key]?.trim();
+      if (url) {
+        prefilled.push({ id: `profil-${key}`, label, url });
+      }
+    }
+  }
+  // Toujours inclure un champ vide prêt pour ajouter un autre lien
+  prefilled.push({ id: "nouveau", label: "", url: "" });
+  return prefilled;
+}
+
 export function PublicationForm({
   categorieParDefaut,
+  liensProfil,
   initial,
 }: {
   categorieParDefaut: CategoryId;
+  liensProfil?: Liens;
   initial?: Brouillon;
 }) {
   const [step, setStep] = useState(1);
@@ -134,10 +158,8 @@ export function PublicationForm({
   const [hashtags, setHashtags] = useState<string[]>(["Boma"]);
   const [nouveauHashtag, setNouveauHashtag] = useState("");
 
-  // Liens multiples dynamiques (+)
-  const [liens, setLiens] = useState<LienItem[]>([
-    { id: "1", label: "Lien WhatsApp", url: "" },
-  ]);
+  // Liens multiples dynamiques (+), pré-remplis depuis le profil
+  const [liens, setLiens] = useState<LienItem[]>(() => buildInitialLiens(liensProfil));
 
   const [errors, setErrors] = useState<Errors>({});
   const [loading, setLoading] = useState<Done | null>(null);
@@ -286,7 +308,7 @@ export function PublicationForm({
     setDateExpiration("");
     setContactTelephone("");
     setHashtags(["Boma"]);
-    setLiens([{ id: "1", label: "Lien WhatsApp", url: "" }]);
+    setLiens(buildInitialLiens(liensProfil));
     setCategorie(categorieParDefaut);
     setErrors({});
     setDone(null);

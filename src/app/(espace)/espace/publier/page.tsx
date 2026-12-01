@@ -34,6 +34,7 @@ async function PublierContent({ searchParams }: { searchParams: SearchParams }) 
         <PublicationForm
           key={own?.id ?? "nouveau"}
           categorieParDefaut={p.categorie}
+          liensProfil={p.liens}
           initial={own}
         />
       </div>
