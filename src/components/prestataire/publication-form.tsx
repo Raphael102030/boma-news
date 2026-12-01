@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -41,6 +41,7 @@ import {
   isValidUrl,
   lienExterneDepuis,
 } from "@/lib/prestataire";
+import { loadProfilLocal } from "@/lib/prestataire-profil-store";
 
 type LienItem = {
   id: string;
@@ -120,10 +121,12 @@ function buildInitialLiens(liensProfil?: Liens): LienItem[] {
 }
 
 export function PublicationForm({
+  prestataireSlug,
   categorieParDefaut,
   liensProfil,
   initial,
 }: {
+  prestataireSlug?: string;
   categorieParDefaut: CategoryId;
   liensProfil?: Liens;
   initial?: Brouillon;
@@ -158,8 +161,16 @@ export function PublicationForm({
   const [hashtags, setHashtags] = useState<string[]>(["Boma"]);
   const [nouveauHashtag, setNouveauHashtag] = useState("");
 
-  // Liens multiples dynamiques (+), pré-remplis depuis le profil
+  // Liens multiples dynamiques (+), pré-remplis depuis le profil (et mis à jour depuis le stockage local)
   const [liens, setLiens] = useState<LienItem[]>(() => buildInitialLiens(liensProfil));
+
+  useEffect(() => {
+    if (!prestataireSlug) return;
+    const stored = loadProfilLocal(prestataireSlug);
+    if (stored?.liens) {
+      setLiens(buildInitialLiens(stored.liens));
+    }
+  }, [prestataireSlug]);
 
   const [errors, setErrors] = useState<Errors>({});
   const [loading, setLoading] = useState<Done | null>(null);
@@ -308,7 +319,8 @@ export function PublicationForm({
     setDateExpiration("");
     setContactTelephone("");
     setHashtags(["Boma"]);
-    setLiens(buildInitialLiens(liensProfil));
+    const stored = prestataireSlug ? loadProfilLocal(prestataireSlug) : null;
+    setLiens(buildInitialLiens(stored?.liens ?? liensProfil));
     setCategorie(categorieParDefaut);
     setErrors({});
     setDone(null);

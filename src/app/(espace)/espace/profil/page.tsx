@@ -40,7 +40,7 @@ export default function EspaceProfilPage() {
         </div>
 
         <div className="rounded-2xl border border-black/[0.08] bg-white p-6 shadow-xs sm:p-8">
-          <ProfilForm description={p.description} liens={p.liens} />
+          <ProfilForm slug={p.slug} description={p.description} liens={p.liens} />
         </div>
       </div>
     </div>

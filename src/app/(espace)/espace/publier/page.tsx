@@ -33,6 +33,7 @@ async function PublierContent({ searchParams }: { searchParams: SearchParams }) 
       <div className="rounded-3xl border border-black/[0.08] bg-white p-6 shadow-xs sm:p-8">
         <PublicationForm
           key={own?.id ?? "nouveau"}
+          prestataireSlug={p.slug}
           categorieParDefaut={p.categorie}
           liensProfil={p.liens}
           initial={own}

@@ -1,17 +1,26 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Facebook, Globe, MessageCircle, Youtube } from "lucide-react";
 import { buttonStyles } from "@/components/ui/button";
 import { Field, FieldError } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import type { Liens } from "@/lib/mock-data";
 import { enregistrerProfilPrestataire, isValidUrl } from "@/lib/prestataire";
+import { loadProfilLocal, saveProfilLocal } from "@/lib/prestataire-profil-store";
 
 type Key = "description" | keyof Liens;
 type Errors = Partial<Record<Key, string>>;
 
-export function ProfilForm({ description, liens }: { description: string; liens: Liens }) {
+export function ProfilForm({
+  slug,
+  description,
+  liens,
+}: {
+  slug: string;
+  description: string;
+  liens: Liens;
+}) {
   const [values, setValues] = useState({
     description,
     facebook: liens.facebook ?? "",
@@ -19,6 +28,18 @@ export function ProfilForm({ description, liens }: { description: string; liens:
     whatsapp: liens.whatsapp ?? "",
     site: liens.site ?? "",
   });
+
+  useEffect(() => {
+    const stored = loadProfilLocal(slug);
+    if (!stored) return;
+    setValues({
+      description: stored.description,
+      facebook: stored.liens.facebook ?? "",
+      youtube: stored.liens.youtube ?? "",
+      whatsapp: stored.liens.whatsapp ?? "",
+      site: stored.liens.site ?? "",
+    });
+  }, [slug]);
   const [errors, setErrors] = useState<Errors>({});
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -42,18 +63,23 @@ export function ProfilForm({ description, liens }: { description: string; liens:
     if (Object.keys(found).length > 0) return;
 
     setLoading(true);
+    const nextPayload = {
+      description: values.description.trim(),
+      liens: {
+        facebook: values.facebook.trim() || undefined,
+        youtube: values.youtube.trim() || undefined,
+        whatsapp: values.whatsapp.trim() || undefined,
+        site: values.site.trim() || undefined,
+      },
+    };
     try {
-      const res = await enregistrerProfilPrestataire({
-        description: values.description.trim(),
-        liens: {
-          facebook: values.facebook.trim() || undefined,
-          youtube: values.youtube.trim() || undefined,
-          whatsapp: values.whatsapp.trim() || undefined,
-          site: values.site.trim() || undefined,
-        },
-      });
-      if (!res.ok) setSubmitError(res.message);
-      else setSaved(true);
+      const res = await enregistrerProfilPrestataire(nextPayload);
+      if (!res.ok) {
+        setSubmitError(res.message);
+      } else {
+        saveProfilLocal(slug, nextPayload);
+        setSaved(true);
+      }
     } catch {
       setSubmitError("Enregistrement impossible pour le moment. Réessayez.");
     } finally {
