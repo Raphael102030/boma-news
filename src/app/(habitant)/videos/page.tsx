@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Radio } from "lucide-react";
+import { HorizontalScroll } from "@/components/habitant/horizontal-scroll";
 import { EmptyState, PageSkeleton } from "@/components/habitant/page-header";
 import { VideoCard } from "@/components/habitant/publication-card";
 import { PUBLICATIONS } from "@/lib/mock-data";
@@ -45,10 +46,7 @@ async function VideosContent({ searchParams }: { searchParams: SearchParams }) {
   return (
     <div className="space-y-6">
       {/* Barre de filtres style YouTube (puces horizontales discrètes) */}
-      <nav
-        aria-label="Filtrer les vidéos"
-        className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
-      >
+      <HorizontalScroll label="Filtrer les vidéos" className="pb-1">
         {FILTRES.map((f) => {
           const isSelected = actif === f.id;
           return (
@@ -69,7 +67,7 @@ async function VideosContent({ searchParams }: { searchParams: SearchParams }) {
             </Link>
           );
         })}
-      </nav>
+      </HorizontalScroll>
 
       <div className="space-y-8">
         {vide && (

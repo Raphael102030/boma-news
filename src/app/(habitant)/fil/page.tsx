@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
+import { HorizontalScroll } from "@/components/habitant/horizontal-scroll";
 import { NotificationBell } from "@/components/habitant/notification-bell";
 import { EmptyState, PageSkeleton } from "@/components/habitant/page-header";
 import { PublicationCard } from "@/components/habitant/publication-card";
@@ -98,10 +99,7 @@ async function FilContent({ searchParams }: { searchParams: SearchParams }) {
         </div>
 
         {/* Rubriques */}
-        <nav
-          aria-label="Rubriques"
-          className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
-        >
+        <HorizontalScroll label="Rubriques" className="mt-3">
           <Link href={href({ cat: undefined })} className={chip(!category)}>
             Tout
           </Link>
@@ -110,7 +108,7 @@ async function FilContent({ searchParams }: { searchParams: SearchParams }) {
               {c.label}
             </Link>
           ))}
-        </nav>
+        </HorizontalScroll>
       </header>
 
       {/* Stories bar — chaînes suivies */}

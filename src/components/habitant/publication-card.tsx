@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Play, Heart, MessageCircle, Share2, Bookmark, Tv2 } from "lucide-react";
 import { formatCount } from "@/lib/format";
 import { getPrestataire, type Publication } from "@/lib/mock-data";
+import { basculerEnregistre, useEnregistres } from "@/lib/saved-publications";
 import { Avatar } from "./avatar";
 import { CATEGORY_ICONS, categoryLabel } from "./category-meta";
 import { VerifiedBadge } from "./verified-badge";
@@ -41,7 +42,8 @@ export function PublicationCard({ pub }: { pub: Publication }) {
 
   const [liked, setLiked] = useState(false);
   const [likeCount, setLikeCount] = useState(pub.likes);
-  const [saved, setSaved] = useState(false);
+  const enregistres = useEnregistres();
+  const saved = enregistres.includes(pub.id);
 
   const handleLike = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -53,7 +55,7 @@ export function PublicationCard({ pub }: { pub: Publication }) {
   const handleSave = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setSaved((v) => !v);
+    basculerEnregistre(pub.id);
   };
 
   const handleShare = (e: React.MouseEvent) => {

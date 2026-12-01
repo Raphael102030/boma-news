@@ -92,6 +92,7 @@ async function PublicationContent({ params }: { params: Params }) {
           {/* Actions d'engagement (J'aime, Partager, Sauvegarder) */}
           <div className="flex items-center">
             <PublicationActions
+              id={pub.id}
               titre={pub.titre}
               likes={pub.likes}
               commentaires={pub.commentaires.length}

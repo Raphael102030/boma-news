@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Avatar } from "@/components/habitant/avatar";
+import { SavedCount } from "@/components/habitant/saved-count";
 import { buttonStyles } from "@/components/ui/button";
 import { CURRENT_USER, PRESTATAIRES } from "@/lib/mock-data";
 
@@ -23,9 +24,9 @@ type Row = { label: string; icon: LucideIcon; href?: string };
 
 const ROWS: Row[] = [
   { label: "Mes suivis", icon: UserCheck, href: "/suivis" },
-  { label: "Enregistrés", icon: Bookmark },
+  { label: "Enregistrés", icon: Bookmark, href: "/enregistres" },
   { label: "Notifications", icon: Bell, href: "/notifications" },
-  { label: "Paramètres", icon: Settings },
+  { label: "Paramètres", icon: Settings, href: "/parametres" },
 ];
 
 const rowClasses = "flex h-14 items-center gap-3 px-4";
@@ -67,7 +68,9 @@ export default function MoiPage() {
               <dt className="text-[12px] text-muted">Abonnements</dt>
             </div>
             <div className="border-l border-black/10 pl-6">
-              <dd className="text-lg font-bold text-ink">0</dd>
+              <dd className="text-lg font-bold text-ink">
+                <SavedCount />
+              </dd>
               <dt className="text-[12px] text-muted">Enregistrés</dt>
             </div>
           </dl>

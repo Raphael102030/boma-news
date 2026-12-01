@@ -2,16 +2,18 @@
 
 import { useState } from "react";
 import { Bookmark, Heart, MessageCircle, Share2 } from "lucide-react";
+import { basculerEnregistre, useEnregistres } from "@/lib/saved-publications";
 
-type Props = { titre: string; likes: number; commentaires: number };
+type Props = { id: string; titre: string; likes: number; commentaires: number };
 
 const pill =
   "inline-flex h-9 items-center gap-1.5 rounded-full bg-black/[0.05] px-3.5 text-xs font-semibold text-ink transition-colors hover:bg-black/[0.09] active:scale-95";
 
-export function PublicationActions({ titre, likes, commentaires }: Props) {
+export function PublicationActions({ id, titre, likes, commentaires }: Props) {
   const [liked, setLiked] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
+  const enregistres = useEnregistres();
+  const saved = enregistres.includes(id);
 
   async function share() {
     const url = window.location.href;
@@ -59,9 +61,9 @@ export function PublicationActions({ titre, likes, commentaires }: Props) {
       {/* Enregistrer */}
       <button
         type="button"
-        onClick={() => setSaved((v) => !v)}
+        onClick={() => basculerEnregistre(id)}
         aria-pressed={saved}
-        title={saved ? "Retirer des enregistrés" : "Enregistrer la vidéo"}
+        title={saved ? "Retirer des enregistrés" : "Enregistrer"}
         aria-label={saved ? "Retirer des enregistrés" : "Enregistrer"}
         className={`${pill} ${saved ? "text-brand bg-brand-soft" : ""}`}
       >

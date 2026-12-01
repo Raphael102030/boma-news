@@ -39,7 +39,7 @@ const MOBILE_ITEMS: Item[] = [
     isPublish: true,
   },
   { href: "/suivis", label: "Suivis", icon: UserCheck, match: ["/suivis"] },
-  { href: "/moi", label: "Moi", icon: User, match: ["/moi"] },
+  { href: "/moi", label: "Moi", icon: User, match: ["/moi", "/enregistres", "/parametres"] },
 ];
 
 const SIDE_ITEMS: Item[] = [
@@ -50,7 +50,7 @@ const SIDE_ITEMS: Item[] = [
   { href: "/recherche", label: "Recherche", icon: Search, match: ["/recherche"] },
   { href: "/notifications", label: "Notifications", icon: Bell, match: ["/notifications"], badge: true },
   { href: "/espace", label: "Studio Espace Pro", icon: Store, match: ["/espace"], pro: true },
-  { href: "/moi", label: "Mon Profil", icon: User, match: ["/moi"] },
+  { href: "/moi", label: "Mon Profil", icon: User, match: ["/moi", "/enregistres", "/parametres"] },
 ];
 
 function useActive() {
