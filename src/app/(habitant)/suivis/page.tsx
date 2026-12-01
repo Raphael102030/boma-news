@@ -15,7 +15,7 @@ export default function SuivisPage() {
     <>
       <PageHeader title="Suivis" subtitle="Les prestataires que vous suivez." />
 
-      <section aria-labelledby="mes-suivis" className="px-4 sm:px-6">
+      <section aria-labelledby="mes-suivis">
         <h2 id="mes-suivis" className="sr-only">
           Mes suivis
         </h2>
@@ -31,7 +31,7 @@ export default function SuivisPage() {
       </section>
 
       {adecouvrir.length > 0 && (
-        <section aria-labelledby="a-decouvrir" className="mt-8 px-4 sm:px-6">
+        <section aria-labelledby="a-decouvrir" className="mt-8">
           <h2 id="a-decouvrir" className="mb-3 text-base font-semibold">
             À découvrir
           </h2>

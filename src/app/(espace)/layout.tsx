@@ -10,7 +10,7 @@ import { CURRENT_USER } from "@/lib/mock-data";
 /** Layout de l'espace pro : reprend fidèlement la structure, la simplicité et l'élégance de la partie habitant. */
 export default function EspaceLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative min-h-dvh bg-[#f4f7fc] text-ink antialiased">
+    <div className="relative min-h-dvh overflow-x-hidden bg-[#f4f7fc] text-ink antialiased">
       <div className="relative z-10 flex min-h-dvh w-full">
         {/* 1. Barre latérale gauche identique à la partie habitant */}
         <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col justify-between border-r border-black/[0.08] bg-white px-4 py-6 shadow-xs md:flex lg:w-72">
@@ -41,7 +41,7 @@ export default function EspaceLayout({ children }: { children: React.ReactNode }
           {/* En-tête mobile Studio Pro avec bouton hamburger tout en haut (< md) */}
           <EspaceHeader />
 
-          <div className="flex w-full justify-center px-4 py-6 sm:px-6 lg:px-8 pb-24 md:pb-10">
+          <div className="flex w-full justify-center px-3.5 py-4 pb-24 sm:px-6 sm:py-6 md:pb-10 lg:px-8">
             <main className="w-full max-w-4xl min-w-0">{children}</main>
           </div>
         </div>

@@ -61,9 +61,9 @@ export function EspaceHeader() {
       {/* ── BARRE SUPÉRIEURE FIXE (MOBILE < md) ── (hauteur augmentée à h-16 / 64px, fond blanc épuré) */}
       <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-black/[0.08] bg-white px-4 sm:px-6 md:hidden">
         {/* À gauche : Logo officiel + badge Studio Pro sobre */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <Logo href="/espace" />
-          <span className="rounded-full bg-surface border border-black/10 px-2.5 py-0.5 text-[11px] font-semibold text-muted">
+          <span className="hidden rounded-full border border-black/10 bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-muted min-[360px]:inline-flex">
             Studio Pro
           </span>
         </div>

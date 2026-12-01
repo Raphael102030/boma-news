@@ -13,7 +13,7 @@ export default function CategoriesPage() {
   return (
     <>
       <PageHeader title="Catégories" subtitle="Toute la vie de Boma, classée pour vous." />
-      <ul className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-2 sm:px-6 md:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 md:grid-cols-3">
         {CATEGORIES.map(({ id, label }) => {
           const Icon = CATEGORY_ICONS[id];
           const count = countByCategory(id);

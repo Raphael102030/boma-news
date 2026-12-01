@@ -7,7 +7,7 @@ export const instant = false;
 
 export default function DevenirPrestatairePage() {
   return (
-    <div className="px-4 pb-10 pt-4 sm:px-6">
+    <div className="pb-10 pt-1">
       <DemandeWizard />
     </div>
   );

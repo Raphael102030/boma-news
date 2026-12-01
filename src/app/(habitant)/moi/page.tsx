@@ -37,13 +37,13 @@ export default function MoiPage() {
   return (
     <>
       {/* Bannière profil style réseau social */}
-      <div className="relative">
+      <div className="overflow-hidden rounded-3xl border border-black/[0.06] bg-white shadow-xs">
         {/* Cover sobre unie (sans linear-gradient) */}
-        <div className="h-28 bg-brand sm:h-36" />
+        <div className="h-24 bg-brand sm:h-32" />
 
         {/* Avatar + nom */}
-        <div className="px-4 pb-4 sm:px-6">
-          <div className="-mt-10 flex items-end justify-between gap-3">
+        <div className="px-4 pb-5 sm:px-6">
+          <div className="-mt-10 flex flex-wrap items-end justify-between gap-3">
             <div className="rounded-2xl border-4 border-white bg-white shadow-sm">
               <Avatar name={CURRENT_USER.nom} size="lg" />
             </div>
@@ -77,7 +77,7 @@ export default function MoiPage() {
         </div>
       </div>
 
-      <section className="px-4 sm:px-6 pb-6 space-y-4">
+      <section className="mt-4 space-y-4 pb-6">
         {/* Liens rapides */}
         <ul className="divide-y divide-black/5 overflow-hidden rounded-2xl border border-black/[0.08] bg-white shadow-xs">
           {ROWS.map(({ label, icon: Icon, href }) => (

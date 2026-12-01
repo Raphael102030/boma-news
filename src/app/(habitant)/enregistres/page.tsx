@@ -9,7 +9,7 @@ export const instant = false;
 export default function EnregistresPage() {
   return (
     <>
-      <header className="px-4 pb-4 pt-4 sm:px-6">
+      <header className="pb-4 pt-1">
         <div className="flex items-center gap-2">
           <BackButton fallback="/moi" />
           <h1 className="text-2xl font-semibold tracking-tight">Enregistrés</h1>
@@ -18,7 +18,7 @@ export default function EnregistresPage() {
           Retrouvez les articles, annonces et vidéos que vous avez mis de côté.
         </p>
       </header>
-      <section className="px-4 pb-8 sm:px-6">
+      <section className="pb-6">
         <SavedList />
       </section>
     </>

@@ -42,7 +42,7 @@ async function RechercheContent({ searchParams }: { searchParams: SearchParams }
 
   return (
     <div>
-      <header className="sticky top-0 z-20 bg-white/95 px-4 pb-3 pt-3 backdrop-blur sm:px-6">
+      <header className="sticky top-2 z-20 rounded-3xl border border-black/[0.06] bg-white/90 p-3.5 shadow-xs backdrop-blur-md sm:p-5">
         <div className="flex items-center gap-2">
           <BackButton />
           <form action="/recherche" role="search" className="relative min-w-0 flex-1">
@@ -78,7 +78,7 @@ async function RechercheContent({ searchParams }: { searchParams: SearchParams }
         </HorizontalScroll>
       </header>
 
-      <div className="px-4 pt-3 sm:px-6">
+      <div className="pt-4">
         {!cherche ? (
           <div className="space-y-8">
             <RecentSearches />
